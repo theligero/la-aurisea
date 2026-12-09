@@ -12,8 +12,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.scene.add.existing(this);
     this.scene.physics.add.existing(this);
 
-    this.setScale(0.7);
-    this.body.setCircle(25, 7, 7);
+    this.setScale(2.5);
     this.body.setCollideWorldBounds(true);
 
     this.speed = 250;
@@ -22,6 +21,8 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.weapon = 'espada';
     this.lastAttack = -1000;
     this.invulnerableUntil = 0;
+    
+    this.play('horizontal_walk');
 
     this.cursors = scene.input.keyboard.createCursorKeys();
     this.wasd = scene.input.keyboard.addKeys('W,A,S,D');
@@ -90,9 +91,5 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.direction.set(Number(right) - Number(left), Number(down) - Number(up));
     this.direction.normalize().scale(this.speed);
     this.body.setVelocity(this.direction.x, this.direction.y);
-
-    // El sprite provisional mira hacia la posición del ratón.
-    const pointer = this.scene.input.activePointer;
-    this.rotation = Phaser.Math.Angle.Between(this.x, this.y, pointer.x, pointer.y) - Math.PI / 2;
   }
 }
