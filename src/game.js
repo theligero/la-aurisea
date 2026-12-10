@@ -1,6 +1,7 @@
 import Boot from './boot.js';
 import End from './end.js';
 import Level from './level.js';
+import Menu from './menu.js';
 
 /**
  * Configuración principal de Phaser. La arena se ve completa, sin gravedad ni cámara móvil.
@@ -16,7 +17,7 @@ let config = {
   },
   pixelArt: true,
   backgroundColor: '#17140f',
-  scene: [Boot, Level, End],
+  scene: [Boot, Menu, Level, End],
   physics: {
     default: 'arcade',
     arcade: {

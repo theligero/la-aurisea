@@ -7,45 +7,65 @@ export default class Boot extends Phaser.Scene {
   }
 
   /**
-   * Por ahora reutilizamos el personaje de la plantilla como sprite provisional.
+   * Se cargan los sprites de Odiseo, los enemigos y misceláneo
    */
   preload() {
-    this.load.spritesheet('player', 'assets/sprites/player.png', { frameWidth: 16, frameHeight: 16} );
+    // Sprites
+    this.load.image('arrow_h', 'assets/sprites/arrow_horizontal.png');
+    this.load.image('arrow_v', 'assets/sprites/arrow_vertical.png');
+
+    this.load.image('sword_v', 'assets/sprites/sword_horizontal.png');
+    this.load.image('sword_h', 'assets/sprites/sword_vertical.png');
+
+    // Spritesheets
+    this.load.spritesheet('player_walk', 'assets/sprites/player_walk.png', { frameWidth: 16, frameHeight: 16} );
   }
 
   /**
-   * Creamos un sprite sencillo para los enemigos mientras se prepara el arte definitivo.
+   * Se cargan las animaciones del jugador
    */
   create() {
     this.anims.create({
       key: 'walking_down',
-      frames: this.anims.generateFrameNumbers('player', { start: 0, end: 1 }),
+      frames: this.anims.generateFrameNumbers('player_walk', { start: 0, end: 1 }),
       frameRate: 4,
       repeat: -1
     });
 
     this.anims.create({
       key: 'walking_side',
-      frames: this.anims.generateFrameNumbers('player', { start: 2, end: 3 }),
+      frames: this.anims.generateFrameNumbers('player_walk', { start: 2, end: 3 }),
       frameRate: 4,
       repeat: -1
     });
 
     this.anims.create({
       key: 'walking_up',
-      frames: this.anims.generateFrameNumbers('player', { start: 4, end: 5 }),
+      frames: this.anims.generateFrameNumbers('player_walk', { start: 4, end: 5 }),
       frameRate: 4,
       repeat: -1
     });
 
     const graphics = this.make.graphics({ x: 0, y: 0 });
-    graphics.fillStyle(0x8d3e32);
-    graphics.fillCircle(16, 16, 14);
-    graphics.lineStyle(3, 0xe8b67a);
-    graphics.strokeCircle(16, 16, 13);
+
+
+    // Soldado provisional dibujado con rectángulos, sin recursos externos.
+    graphics.fillStyle(0x3e3029);
+    graphics.fillRect(6, 9, 20, 20);
+    graphics.fillStyle(0xa34b38);
+    graphics.fillRect(8, 15, 16, 12);
+    graphics.fillStyle(0xd8a369);
+    graphics.fillRect(10, 5, 12, 12);
+    graphics.fillStyle(0xc3aa73);
+    graphics.fillRect(8, 3, 16, 5);
+    graphics.fillStyle(0x55382b);
+    graphics.fillRect(12, 10, 3, 3);
+    graphics.fillRect(18, 10, 3, 3);
+    graphics.fillRect(8, 27, 6, 4);
+    graphics.fillRect(18, 27, 6, 4);
     graphics.generateTexture('enemy', 32, 32);
     graphics.destroy();
 
-    this.scene.start('level');
+    this.scene.start('menu');
   }
 }

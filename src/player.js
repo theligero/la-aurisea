@@ -1,14 +1,15 @@
 /**
- * Odiseo: movimiento en ocho direcciones, vida, aura y arma equipada.
+ * Odiseo: movimiento en cuatro direcciones, vida, aura y arma equipada.
  */
 export default class Player extends Phaser.GameObjects.Sprite {
   /**
    * @param {Phaser.Scene} scene Escena a la que pertenece el jugador
    * @param {number} x Coordenada X
    * @param {number} y Coordenada Y
+   * @param {boolean} bowOnly Si el nivel obliga a usar arco
    */
-  constructor(scene, x, y) {
-    super(scene, x, y, 'player');
+  constructor(scene, x, y, bowOnly = false) {
+    super(scene, x, y, 'player_walk');
     this.scene.add.existing(this);
     this.scene.physics.add.existing(this);
 
@@ -18,36 +19,103 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.speed = 250;
     this.health = 100;
     this.aura = 0;
-    this.weapon = 'espada';
+    this.bowOnly = bowOnly;
+    this.weapon = bowOnly ? 'arco' : 'espada';
     this.lastAttack = -1000;
     this.invulnerableUntil = 0;
     
-    this.play('horizontal_walk');
+    this.setFrame(0);
+    this.facing = 'down';
+    this.angleAttack = Math.PI / 2;
 
     this.cursors = scene.input.keyboard.createCursorKeys();
     this.wasd = scene.input.keyboard.addKeys('W,A,S,D');
-    this.direction = new Phaser.Math.Vector2();
+    this.keys = scene.input.keyboard.addKeys({
+      espada: Phaser.Input.Keyboard.KeyCodes.ONE,
+      lanza: Phaser.Input.Keyboard.KeyCodes.TWO,
+      arco: Phaser.Input.Keyboard.KeyCodes.THREE,
+      ataque: Phaser.Input.Keyboard.KeyCodes.SPACE
+    });
   }
 
   /**
    * Cambia de arma cuando se pulsa 1, 2 o 3.
    */
   selectWeapon(weapon) {
+    if (this.bowOnly && weapon !== 'arco') return;
     this.weapon = weapon;
     this.scene.updateHUD();
+  }
+
+  // Level llama a este método después de comprobar la pausa.
+  updateCombat() {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.espada)) this.selectWeapon('espada');
+    if (Phaser.Input.Keyboard.JustDown(this.keys.lanza)) this.selectWeapon('lanza');
+    if (Phaser.Input.Keyboard.JustDown(this.keys.arco)) this.selectWeapon('arco');
+    if (Phaser.Input.Keyboard.JustDown(this.keys.ataque)) this.attack();
   }
 
   /**
    * Ejecuta el ataque si ha transcurrido el tiempo de reutilización.
    */
-  attack(pointer) {
+  attack() {
     const cooldowns = { espada: 300, lanza: 600, arco: 450 };
     if (this.scene.isPaused || this.scene.isFinished ||
         this.scene.time.now - this.lastAttack < cooldowns[this.weapon]) return;
 
     this.lastAttack = this.scene.time.now;
-    const angle = Phaser.Math.Angle.Between(this.x, this.y, pointer.x, pointer.y);
-    this.scene.attack(this.weapon, this.x, this.y, angle);
+    if (this.weapon === 'arco') this.shootArrow();
+    else this.meleeAttack();
+  }
+
+  // Crea una flecha en la dirección en la que mira Odiseo.
+  shootArrow() {
+    const angle = this.angleAttack;
+    const horizontal = this.facing === 'left' || this.facing === 'right';
+    const arrow = this.scene.add.sprite(this.x + Math.cos(angle) * 22,
+      this.y + Math.sin(angle) * 22, horizontal ? 'arrow_h' : 'arrow_v').setScale(2);
+    if (horizontal) arrow.setFlipX(this.facing === 'left');
+    else arrow.setFlipY(this.facing === 'down');
+    this.scene.physics.add.existing(arrow);
+    this.scene.arrows.add(arrow);
+    arrow.body.setSize(horizontal ? 14 : 6, horizontal ? 6 : 14, true);
+    arrow.body.setVelocity(Math.cos(angle) * 560, Math.sin(angle) * 560);
+  }
+
+  // La espada tiene más apertura y la lanza más alcance.
+  meleeAttack() {
+    const x = this.x;
+    const y = this.y;
+    const angle = this.angleAttack;
+    const isSword = this.weapon === 'espada';
+    const range = isSword ? 85 : 150;
+    const halfAngle = isSword ? Math.PI / 3 : Math.PI / 7;
+    const damage = 2;
+
+    this.scene.enemies.getChildren().slice().forEach(enemy => {
+      if (!enemy.active) return;
+      const distance = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
+      const direction = Phaser.Math.Angle.Between(x, y, enemy.x, enemy.y);
+      if (distance <= range && Math.abs(Phaser.Math.Angle.Wrap(direction - angle)) <= halfAngle)
+        enemy.takeHit(damage);
+    });
+
+    // Pequeño efecto visual de golpe, sin animaciones definitivas.
+    const effect = this.scene.add.graphics();
+    effect.lineStyle(isSword ? 5 : 3, isSword ? 0xe8bb70 : 0xd0d9dc);
+    if (isSword) {
+      effect.beginPath();
+      effect.arc(x, y, range, angle - halfAngle, angle + halfAngle);
+      effect.strokePath();
+    } else {
+      effect.lineBetween(x, y, x + Math.cos(angle) * range, y + Math.sin(angle) * range);
+    }
+    this.scene.time.delayedCall(110, () => effect.destroy());
+  }
+
+  addAura(amount) {
+    this.aura = Math.min(100, this.aura + amount);
+    this.scene.updateHUD();
   }
 
   /**
@@ -73,23 +141,50 @@ export default class Player extends Phaser.GameObjects.Sprite {
   }
 
   /**
-   * Mueve al personaje sin saltos y normaliza las diagonales.
+   * Mueve al personaje en un solo eje y conserva la última orientación.
    * @override
    */
   preUpdate(time, delta) {
     super.preUpdate(time, delta);
     if (this.scene.isPaused || this.scene.isFinished) {
       this.body.setVelocity(0);
+      this.anims.pause();
       return;
     }
 
+    this.anims.resume();
     const left = this.cursors.left.isDown || this.wasd.A.isDown;
     const right = this.cursors.right.isDown || this.wasd.D.isDown;
     const up = this.cursors.up.isDown || this.wasd.W.isDown;
     const down = this.cursors.down.isDown || this.wasd.S.isDown;
 
-    this.direction.set(Number(right) - Number(left), Number(down) - Number(up));
-    this.direction.normalize().scale(this.speed);
-    this.body.setVelocity(this.direction.x, this.direction.y);
+    let vx = 0;
+    let vy = 0;
+    if (left && !right) {
+      vx = -this.speed;
+      this.facing = 'left';
+      this.angleAttack = Math.PI;
+    } else if (right && !left) {
+      vx = this.speed;
+      this.facing = 'right';
+      this.angleAttack = 0;
+    } else if (up && !down) {
+      vy = -this.speed;
+      this.facing = 'up';
+      this.angleAttack = -Math.PI / 2;
+    } else if (down && !up) {
+      vy = this.speed;
+      this.facing = 'down';
+      this.angleAttack = Math.PI / 2;
+    }
+    this.body.setVelocity(vx, vy);
+    const side = this.facing === 'left' || this.facing === 'right';
+    const animation = side ? 'walking_side' : 'walking_' + this.facing;
+    this.setFlipX(this.facing === 'left');
+    if (vx !== 0 || vy !== 0) this.play(animation, true);
+    else {
+      this.anims.stop();
+      this.setFrame(side ? 2 : this.facing === 'up' ? 4 : 0);
+    }
   }
 }
