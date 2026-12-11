@@ -13,7 +13,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.scene.add.existing(this);
     this.scene.physics.add.existing(this);
 
-    this.setScale(2.5);
+    this.setScale(2.5).setDepth(1);
     this.body.setCollideWorldBounds(true);
 
     this.speed = 250;
@@ -24,6 +24,11 @@ export default class Player extends Phaser.GameObjects.Sprite {
     this.lastAttack = -1000;
     this.invulnerableUntil = 0;
     
+    // Solo puede haber una espada visible al mismo tiempo.
+    this.swords = scene.add.group({ maxSize: 1 });
+    this.sword = null;
+    this.attackTime = 0;
+
     this.setFrame(0);
     this.facing = 'down';
     this.angleAttack = Math.PI / 2;
@@ -42,6 +47,7 @@ export default class Player extends Phaser.GameObjects.Sprite {
    * Cambia de arma cuando se pulsa 1, 2 o 3.
    */
   selectWeapon(weapon) {
+    if (this.attackTime > 0) return;
     if (this.bowOnly && weapon !== 'arco') return;
     this.weapon = weapon;
     this.scene.updateHUD();
@@ -60,12 +66,15 @@ export default class Player extends Phaser.GameObjects.Sprite {
    */
   attack() {
     const cooldowns = { espada: 300, lanza: 600, arco: 450 };
-    if (this.scene.isPaused || this.scene.isFinished ||
+    if (this.attackTime > 0 || this.scene.isPaused || this.scene.isFinished ||
         this.scene.time.now - this.lastAttack < cooldowns[this.weapon]) return;
 
     this.lastAttack = this.scene.time.now;
     if (this.weapon === 'arco') this.shootArrow();
-    else this.meleeAttack();
+    else {
+      this.meleeAttack();
+      if (this.weapon === 'espada') this.showSword();
+    }
   }
 
   // Crea una flecha en la dirección en la que mira Odiseo.
@@ -100,9 +109,9 @@ export default class Player extends Phaser.GameObjects.Sprite {
         enemy.takeHit(damage);
     });
 
-    // Pequeño efecto visual de golpe, sin animaciones definitivas.
+    // Indicador del alcance de cada arma.
     const effect = this.scene.add.graphics();
-    effect.lineStyle(isSword ? 5 : 3, isSword ? 0xe8bb70 : 0xd0d9dc);
+    effect.lineStyle(isSword ? 2 : 3, isSword ? 0xe8bb70 : 0xd0d9dc, isSword ? 0.45 : 1);
     if (isSword) {
       effect.beginPath();
       effect.arc(x, y, range, angle - halfAngle, angle + halfAngle);
@@ -111,6 +120,23 @@ export default class Player extends Phaser.GameObjects.Sprite {
       effect.lineBetween(x, y, x + Math.cos(angle) * range, y + Math.sin(angle) * range);
     }
     this.scene.time.delayedCall(110, () => effect.destroy());
+  }
+
+  // Sacamos la espada del pool y la orientamos igual que al jugador.
+  showSword() {
+    const horizontal = this.facing === 'left' || this.facing === 'right';
+    const texture = horizontal ? 'sword_h' : 'sword_v';
+    const sword = this.swords.get(this.x + Math.cos(this.angleAttack) * 46,
+      this.y + Math.sin(this.angleAttack) * 46, texture);
+    if (!sword) return;
+    sword.setTexture(texture).setActive(true).setVisible(true).setScale(3.5);
+    sword.setFlipX(this.facing === 'left');
+    sword.setFlipY(this.facing === 'down');
+    sword.setDepth(2);
+    this.sword = sword;
+    this.attackTime = 200;
+    this.body.setVelocity(0);
+    this.play(horizontal ? 'attacking_side' : 'attacking_' + this.facing);
   }
 
   addAura(amount) {
@@ -153,6 +179,17 @@ export default class Player extends Phaser.GameObjects.Sprite {
     }
 
     this.anims.resume();
+    // Durante la estocada no cambiamos de dirección ni de animación.
+    if (this.attackTime > 0) {
+      this.attackTime -= delta;
+      this.body.setVelocity(0);
+      if (this.attackTime > 0) return;
+      this.swords.killAndHide(this.sword);
+      this.sword = null;
+      this.attackTime = 0;
+      this.anims.stop();
+      this.setTexture('player_walk');
+    }
     const left = this.cursors.left.isDown || this.wasd.A.isDown;
     const right = this.cursors.right.isDown || this.wasd.D.isDown;
     const up = this.cursors.up.isDown || this.wasd.W.isDown;

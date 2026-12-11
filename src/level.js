@@ -124,8 +124,9 @@ export default class Level extends Phaser.Scene {
       const [spawnX, spawnY] = positions[side];
       if (Phaser.Math.Distance.Between(spawnX, spawnY, this.player.x, this.player.y) > 170) {
         let type = 'normal';
-        if (this.stage.ranged && this.spawned % 3 === 0) type = 'ranged';
-        else if (this.stageIndex >= 3 && this.spawned % 3 === 1) type = 'fast';
+        if ((this.stage.ranged && this.spawned % 3 === 0) ||
+            (this.stageIndex === 0 && this.spawned % 4 === 3)) type = 'ranged';
+        else if (this.stageIndex >= 1 && this.spawned % 3 === 1) type = 'fast';
         new Enemy(this, spawnX, spawnY, type);
         this.spawned++;
         return;

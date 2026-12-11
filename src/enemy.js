@@ -1,29 +1,30 @@
 /** Enemigos: perseguidor, tirador y jefe. */
 export default class Enemy extends Phaser.GameObjects.Sprite {
   constructor(scene, x, y, type = 'normal') {
-    super(scene, x, y, 'octorok');
+    super(scene, x, y, 'octorok', type === 'ranged' ? 4 : 0);
     scene.add.existing(this);
     scene.physics.add.existing(this);
     scene.enemies.add(this);
     this.type = type;
     this.body.setCollideWorldBounds(true);
+    this.setScale(2);
     this.health = 2;
     this.speed = Phaser.Math.Between(65, 95);
     this.lastShot = scene.time.now;
     if (type === 'ranged') {
-      this.setTint(0x83bdde);
       this.speed = 65;
     } else if (type === 'boss') {
-      this.setScale(2);
+      this.setScale(4);
       this.setTint(0xe4c56a);
       this.health = scene.stage.bossHealth;
       this.speed = 52;
     } else if (type === 'fast') {
-      this.setTint(0xe68c8c);
+      this.setScale(1.5);
       this.health = 1;
       this.speed = 125;
     }
-    this.normalTint = type === 'ranged' ? 0x83bdde : type === 'boss' ? 0xe4c56a : type === 'fast' ? 0xe68c8c : 0xffffff;
+    this.normalTint = type === 'boss' ? 0xe4c56a : 0xffffff;
+    this.color = type === 'ranged' || (type === 'boss' && scene.stage.ranged) ? 'blue' : 'orange';
   }
 
   takeHit(damage) {
@@ -51,8 +52,10 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     super.preUpdate(time, delta);
     if (this.scene.isPaused || this.scene.isFinished) {
       this.body.setVelocity(0);
+      this.anims.pause();
       return;
     }
+    this.anims.resume();
     const player = this.scene.player;
     const distance = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
     if (this.type === 'ranged' || (this.type === 'boss' && this.scene.stage.ranged)) {
@@ -65,5 +68,13 @@ export default class Enemy extends Phaser.GameObjects.Sprite {
     } else {
       this.scene.physics.moveToObject(this, player, this.speed);
     }
+
+    // Los frames laterales se reutilizan para izquierda y derecha.
+    const dx = player.x - this.x;
+    const dy = player.y - this.y;
+    const horizontal = Math.abs(dx) > Math.abs(dy);
+    this.setFlipX(horizontal && dx > 0);
+    this.setFlipY(!horizontal && dy < 0);
+    this.play('octorok_' + this.color + (horizontal ? '_h' : '_v'), true);
   }
 }

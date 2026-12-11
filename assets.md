@@ -6,7 +6,7 @@ las cuestiones de licencia que deben quedar documentadas.
 
 > **Nota de alcance:** este inventario se ha elaborado a partir de los
 > archivos presentes en la versión del repositorio revisada para el Hito
-> 2. No se atribuye una licencia concreta a un recurso cuando su
+> 3. No se atribuye una licencia concreta a un recurso cuando su
 > procedencia no puede verificarse con la información disponible.
 
 ## 1. Dirección artística
@@ -39,30 +39,24 @@ comprobarse en la ficha de cada paquete o archivo antes de incorporarlo.
 
 ## 2. Recursos gráficos presentes en el repositorio
 
-| Archivo | Estado en el Hito 2 | Procedencia y licencia |
-| --- | --- | --- |
-| `assets/sprites/player.png` | Se utiliza como personaje provisional. | Fuente y licencia pendientes de confirmar. |
-| `assets/sprites/platform.png` | Recurso heredado de la plantilla; no se utiliza. | Fuente y licencia pendientes de confirmar. |
-| `assets/sprites/base.png` | Recurso heredado de la plantilla; no se utiliza. | Fuente y licencia pendientes de confirmar. |
-| `assets/sprites/star.png` | Recurso heredado de la plantilla; no se utiliza. | Fuente y licencia pendientes de confirmar. |
+| Archivo en `assets/sprites/` | Uso |
+| --- | --- |
+| `player_walk.png` | Odiseo, seis frames de movimiento |
+| `player_attack.png` | Odiseo, doce frames de ataque |
+| `octorok.png` | Enemigos naranjas y azules, ocho frames |
+| `sword_horizontal.png`, `sword_vertical.png` | Espada reutilizable |
+| `arrow_horizontal.png`, `arrow_vertical.png` | Proyectiles de arco |
 
-**Actualización Hito 2:** `player.png` se sigue utilizando como personaje
-provisional. Los sprites `platform.png`, `base.png` y `star.png` se conservan
-como recursos de la antigua plantilla, pero ya **no se cargan ni se utilizan**
-en el juego. Los enemigos se dibujan con una textura geométrica creada por
-código (`src/boot.js`); la arena, los indicadores y los ataques se dibujan
-también mediante Phaser. No se han integrado nuevos recursos externos.
+Estos sprites proceden de The Legend of Zelda original (Nintendo), según la identificación aportada por el autor del proyecto. Se utilizan como recursos provisionales de prototipado académico; URL de extracción y licencia de redistribución sin verificar. No son recursos propios ni están cubiertos por la licencia MIT del código. Sustituirlos por recursos autorizados antes de distribuir públicamente el juego si no se cuenta con permiso.
 
-Estos gráficos no deben presentarse como arte definitivo de Odiseo,
-enemigos o escenarios. La procedencia de los PNG originales sigue
-pendiente de confirmar.
+El escenario, el HUD, los proyectiles enemigos y los indicadores de alcance se dibujan mediante Phaser.
 
 ## 3. Librerías y tecnología
 
   -----------------------------------------------------------------------
   Recurso                 Uso                     Licencia / atribución
   ----------------------- ----------------------- -----------------------
-  `lib/phaser.min.js`     Framework utilizado     Phaser se distribuye
+  `lib/phaser4.2.1.js`     Framework utilizado     Phaser se distribuye
                           para crear y ejecutar   bajo licencia MIT.
                           el juego en el          Mantener el aviso de
                           navegador.              licencia
@@ -86,7 +80,7 @@ actuales de *La Aurisea*.
 
 Antes de la publicación final conviene:
 
-1.  Identificar la procedencia original de los cuatro sprites
+1.  Identificar la procedencia original de los sprites
     enumerados.
 2.  Comprobar si la licencia de cada recurso permite su modificación y
     redistribución.
@@ -107,11 +101,9 @@ libre.
   -----------------------------------------------------------------------
   Recurso necesario       Uso previsto            Estado
   ----------------------- ----------------------- -----------------------
-  Sprite de Odiseo        Personaje principal con Pendiente de selección
-                          perspectiva cenital.    / integración.
+  Sprite de Odiseo        Personaje principal.    Integrado provisional.
 
-  Sprites de enemigos     Soldados, criaturas,    Pendiente de selección
-                          pretendientes y jefes.  / integración.
+  Sprites de enemigos     Octoroks provisionales. Arte propio pendiente.
 
   Animaciones             Movimiento, ataque,     Pendiente de selección
                           daño y muerte.          / integración.
