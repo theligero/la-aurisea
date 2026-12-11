@@ -105,8 +105,8 @@ libre.
 
   Sprites de enemigos     Octoroks provisionales. Arte propio pendiente.
 
-  Animaciones             Movimiento, ataque,     Pendiente de selección
-                          daño y muerte.          / integración.
+  Animaciones             Movimiento y ataque.    Movimiento y ataque de espada
+                                                  integrados; resto pendiente.
 
   Fondos o tilesets       Troya, cueva de         Pendiente de selección
                           Polifemo, Sirenas, Eea, / integración.

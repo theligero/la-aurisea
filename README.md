@@ -107,6 +107,7 @@ la-aurisea/
 ├── index.html
 ├── GDD.md
 ├── assets.md
+├── architecture.md
 └── README.md
 ```
 
@@ -123,6 +124,8 @@ la-aurisea/
 `Player` gestiona el movimiento, la orientación, el arma, los ataques, la espada reutilizable, la vida y el aura. `Enemy` gestiona los tipos de enemigo, su movimiento, animación y disparos. `Level` gestiona los grupos físicos, las colisiones, el HUD y las reglas de cada encuentro. `stages.js` contiene los parámetros de los niveles; `Boot`, `Menu` y `End` son las escenas de carga, inicio y resultado.
 
 ## Documentación
+
+-   [Arquitectura — diagrama y descripción](architecture.md)
 
 -   [GDD --- Documento de Diseño de Videojuego](GDD.md)
 -   [Assets --- Recursos, dirección artística y licencias](assets.md)
