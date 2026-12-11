@@ -1,12 +1,11 @@
 /** Enemigos: perseguidor, tirador y jefe. */
 export default class Enemy extends Phaser.GameObjects.Sprite {
   constructor(scene, x, y, type = 'normal') {
-    super(scene, x, y, 'enemy');
+    super(scene, x, y, 'octorok');
     scene.add.existing(this);
     scene.physics.add.existing(this);
     scene.enemies.add(this);
     this.type = type;
-    this.body.setCircle(13, 3, 3);
     this.body.setCollideWorldBounds(true);
     this.health = 2;
     this.speed = Phaser.Math.Between(65, 95);
