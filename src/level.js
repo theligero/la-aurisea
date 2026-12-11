@@ -1,18 +1,23 @@
 import Player from './player.js';
 import Enemy from './enemy.js';
+import { STAGES } from './stages.js';
 
-// Primera arena de pruebas: las demás fases del GDD se incorporarán después.
+// Límites comunes a todas las arenas.
 const ARENA = { left: 30, right: 970, top: 90, bottom: 530 };
-const DURATION = 45000;
-const REQUIRED_AURA = 40;
+
 
 /**
- * Escena principal: arena cenital, enemigos básicos y tres ataques provisionales.
+ * Escena principal: arena cenital, enemigos, colisiones y objetivos.
  * @extends Phaser.Scene
  */
 export default class Level extends Phaser.Scene {
   constructor() {
     super({ key: 'level' });
+  }
+
+  init(data = {}) {
+    this.stageIndex = data.stage ?? 0;
+    this.stage = STAGES[this.stageIndex];
   }
 
   /**
@@ -21,7 +26,11 @@ export default class Level extends Phaser.Scene {
   create() {
     this.isPaused = false;
     this.isFinished = false;
-    this.remainingTime = DURATION;
+    this.remainingTime = this.stage.time * 1000;
+    this.spawned = 0;
+    this.bossDefeated = false;
+    this.hazard = null;
+    this.hazardTime = 0;
     this.score = 0;
 
     this.drawArena();
@@ -30,10 +39,16 @@ export default class Level extends Phaser.Scene {
 
     this.enemies = this.physics.add.group();
     this.arrows = this.physics.add.group();
-    this.player = new Player(this, 500, 310);
+    this.enemyBullets = this.physics.add.group();
+    this.player = new Player(this, 500, 310, this.stage.bowOnly);
 
-    this.physics.add.overlap(this.player, this.enemies, () => {
-      this.player.takeDamage(12);
+    this.physics.add.collider(this.enemies, this.enemies);
+    this.physics.add.overlap(this.player, this.enemies, (player, enemy) => {
+      player.takeDamage(enemy.type === 'boss' ? 20 : 12);
+    });
+    this.physics.add.overlap(this.player, this.enemyBullets, (player, bullet) => {
+      bullet.destroy();
+      player.takeDamage(10);
     });
     this.physics.add.overlap(this.arrows, this.enemies, (arrow, enemy) => {
       if (!arrow.active || !enemy.active) return;
@@ -44,18 +59,16 @@ export default class Level extends Phaser.Scene {
     this.makeHUD();
     this.updateHUD();
     this.keys = this.input.keyboard.addKeys({
-      espada: Phaser.Input.Keyboard.KeyCodes.ONE,
-      lanza: Phaser.Input.Keyboard.KeyCodes.TWO,
-      arco: Phaser.Input.Keyboard.KeyCodes.THREE,
-      pausa: Phaser.Input.Keyboard.KeyCodes.ESC
-    });
-    this.input.on('pointerdown', pointer => {
-      if (pointer.leftButtonDown()) this.player.attack(pointer);
+      pausa: Phaser.Input.Keyboard.KeyCodes.ESC,
+      menu: Phaser.Input.Keyboard.KeyCodes.M
     });
 
-    this.spawnEnemy();
+
+    if (this.stage.mode === 'boss') new Enemy(this, 500, 135, 'boss');
+    else this.spawnEnemy();
+    this.updateObjective();
     this.spawnTimer = this.time.addEvent({
-      delay: 1700,
+      delay: this.stage.delay,
       callback: this.spawnEnemy,
       callbackScope: this,
       loop: true
@@ -67,7 +80,7 @@ export default class Level extends Phaser.Scene {
    */
   drawArena() {
     const ground = this.add.graphics();
-    ground.fillStyle(0x27271f);
+    ground.fillStyle(this.stage.color);
     ground.fillRect(ARENA.left, ARENA.top,
       ARENA.right - ARENA.left, ARENA.bottom - ARENA.top);
     ground.lineStyle(1, 0x514a37, 0.35);
@@ -75,11 +88,18 @@ export default class Level extends Phaser.Scene {
       ground.lineBetween(x, ARENA.top, x, ARENA.bottom);
     for (let y = ARENA.top + 40; y < ARENA.bottom; y += 40)
       ground.lineBetween(ARENA.left, y, ARENA.right, y);
-    ground.lineStyle(4, 0xa78a56);
+    ground.lineStyle(4, this.stage.border);
     ground.strokeRect(ARENA.left, ARENA.top,
       ARENA.right - ARENA.left, ARENA.bottom - ARENA.top);
 
-    this.add.text(500, 61, 'TROYA · LAS ÚLTIMAS LLAMAS', {
+    // Pequeños detalles del suelo. No tienen colisión.
+    ground.fillStyle(this.stage.border, 0.18);
+    for (let x = ARENA.left + 55; x < ARENA.right - 25; x += 125) {
+      ground.fillRect(x, ARENA.top + 10, 25, 7);
+      ground.fillRect(x, ARENA.bottom - 17, 25, 7);
+    }
+
+    this.add.text(500, 61, (this.stageIndex + 1) + '/6 · ' + this.stage.name.toUpperCase(), {
       fontFamily: 'Georgia, serif', fontSize: '20px', color: '#e8c382'
     }).setOrigin(0.5);
   }
@@ -88,7 +108,9 @@ export default class Level extends Phaser.Scene {
    * Genera enemigos desde alguno de los cuatro lados de la arena.
    */
   spawnEnemy() {
-    if (this.isPaused || this.isFinished) return;
+    if (this.isPaused || this.isFinished || this.bossDefeated) return;
+    if (this.stage.mode === 'clear' && this.spawned >= this.stage.total) return;
+    if (this.enemies.getChildren().length >= 12) return;
 
     // Probamos varias posiciones para no crear enemigos junto a Odiseo.
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -101,58 +123,23 @@ export default class Level extends Phaser.Scene {
       ];
       const [spawnX, spawnY] = positions[side];
       if (Phaser.Math.Distance.Between(spawnX, spawnY, this.player.x, this.player.y) > 170) {
-        new Enemy(this, spawnX, spawnY);
+        let type = 'normal';
+        if (this.stage.ranged && this.spawned % 3 === 0) type = 'ranged';
+        else if (this.stageIndex >= 3 && this.spawned % 3 === 1) type = 'fast';
+        new Enemy(this, spawnX, spawnY, type);
+        this.spawned++;
         return;
       }
     }
   }
 
   /**
-   * Aplica el tipo de ataque según el arma equipada.
-   */
-  attack(weapon, x, y, angle) {
-    if (weapon === 'arco') {
-      const arrow = this.add.rectangle(x, y, 18, 5, 0xf0c96b);
-      arrow.setRotation(angle);
-      this.physics.add.existing(arrow);
-      this.arrows.add(arrow);
-      arrow.body.setVelocity(Math.cos(angle) * 560, Math.sin(angle) * 560);
-      return;
-    }
-
-    const isSword = weapon === 'espada';
-    const range = isSword ? 78 : 148;
-    const halfAngle = isSword ? Math.PI / 3 : Math.PI / 11;
-    const damage = isSword ? 1 : 2;
-
-    this.enemies.getChildren().slice().forEach(enemy => {
-      if (!enemy.active) return;
-      const distance = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
-      const direction = Phaser.Math.Angle.Between(x, y, enemy.x, enemy.y);
-      if (distance <= range && Math.abs(Phaser.Math.Angle.Wrap(direction - angle)) <= halfAngle)
-        enemy.takeHit(damage);
-    });
-
-    // Pequeño efecto visual de golpe, sin animaciones definitivas.
-    const effect = this.add.graphics();
-    effect.lineStyle(isSword ? 5 : 3, isSword ? 0xe8bb70 : 0xd0d9dc);
-    if (isSword) {
-      effect.beginPath();
-      effect.arc(x, y, range, angle - halfAngle, angle + halfAngle);
-      effect.strokePath();
-    } else {
-      effect.lineBetween(x, y, x + Math.cos(angle) * range, y + Math.sin(angle) * range);
-    }
-    this.time.delayedCall(110, () => effect.destroy());
-  }
-
-  /**
    * Incrementa la puntuación y el aura cuando muere un enemigo.
    */
-  enemyDefeated() {
+  enemyDefeated(enemy) {
+    if (enemy.type === 'boss') this.bossDefeated = true;
     this.score++;
-    this.player.aura = Math.min(100, this.player.aura + 10);
-    this.updateHUD();
+    this.player.addAura(10);
   }
 
   /**
@@ -166,7 +153,7 @@ export default class Level extends Phaser.Scene {
     this.scoreText = this.add.text(500, 12, '', style).setOrigin(0.5, 0).setDepth(10);
     this.timerText = this.add.text(970, 12, '', style).setOrigin(1, 0).setDepth(10);
     this.weaponText = this.add.text(500, 557, '', style).setOrigin(0.5).setDepth(10);
-    this.pauseText = this.add.text(500, 305, 'PAUSA\nPulsa ESC para continuar', {
+    this.pauseText = this.add.text(500, 305, 'PAUSA\nESC: continuar · M: menú', {
       fontFamily: 'Arial, sans-serif', fontSize: '32px', align: 'center',
       color: '#f0c96b', backgroundColor: '#17140f'
     }).setOrigin(0.5).setDepth(20).setVisible(false);
@@ -184,9 +171,36 @@ export default class Level extends Phaser.Scene {
     this.healthText.setText('Vida');
     this.auraText.setText('Aura');
     this.scoreText.setText('Bajas: ' + this.score);
-    this.timerText.setText('Tiempo: ' + Math.ceil(this.remainingTime / 1000) + ' s');
+    this.updateObjective();
     const names = { espada: 'Espada', lanza: 'Lanza', arco: 'Arco (∞)' };
-    this.weaponText.setText('Arma: ' + names[this.player.weapon] + '  ·  [1] [2] [3]');
+    this.weaponText.setText('Arma: ' + names[this.player.weapon] + (this.stage.bowOnly ? '  ·  Solo arco' : '  ·  [1] [2] [3]'));
+  }
+
+  updateObjective() {
+    if (this.stage.mode === 'survival') {
+      this.timerText.setText('Tiempo: ' + Math.ceil(this.remainingTime / 1000) + ' s · Meta aura: ' + this.stage.aura);
+    } else if (this.stage.mode === 'boss') {
+      const boss = this.enemies.getChildren().find(enemy => enemy.type === 'boss');
+      this.timerText.setText(boss ? this.stage.boss + ': ' + Math.max(0, boss.health) + ' PV' : 'Elimina los enemigos restantes');
+    } else {
+      this.timerText.setText('Restantes: ' + (this.stage.total - this.score));
+    }
+  }
+
+  updateHazard(delta) {
+    this.hazardTime += delta;
+    if (!this.hazard && this.hazardTime >= 5000) {
+      this.hazardTime = 0;
+      const x = Phaser.Math.Clamp(this.player.x, ARENA.left + 65, ARENA.right - 65);
+      const y = Phaser.Math.Clamp(this.player.y, ARENA.top + 65, ARENA.bottom - 65);
+      this.hazard = this.add.circle(x, y, 62, 0xe1b56c, 0.28).setStrokeStyle(3, 0xe1b56c);
+    } else if (this.hazard && this.hazardTime >= 1000) {
+      const distance = Phaser.Math.Distance.Between(this.hazard.x, this.hazard.y, this.player.x, this.player.y);
+      if (distance < 72) this.player.takeDamage(18);
+      this.hazard.destroy();
+      this.hazard = null;
+      this.hazardTime = 0;
+    }
   }
 
   /**
@@ -201,34 +215,49 @@ export default class Level extends Phaser.Scene {
   }
 
   /**
-   * Termina la partida al agotar la vida o cumplir el tiempo de prueba.
+   * Termina el encuentro al perder la vida o cumplir su objetivo.
    */
   finish(victory, message) {
     if (this.isFinished) return;
     this.isFinished = true;
-    this.scene.start('end', { victory, message, score: this.score, aura: this.player.aura });
+    this.scene.start('end', { victory, message, score: this.score, aura: this.player.aura, stage: this.stageIndex, last: this.stageIndex === STAGES.length - 1 });
   }
 
   /**
-   * Controles, temporizador y limpieza de los proyectiles que salen de la arena.
+   * Pausa, objetivos, temporizador y limpieza de proyectiles.
    * @override
    */
   update(time, delta) {
     if (Phaser.Input.Keyboard.JustDown(this.keys.pausa)) this.togglePause();
-    if (this.isPaused || this.isFinished) return;
-    if (Phaser.Input.Keyboard.JustDown(this.keys.espada)) this.player.selectWeapon('espada');
-    if (Phaser.Input.Keyboard.JustDown(this.keys.lanza)) this.player.selectWeapon('lanza');
-    if (Phaser.Input.Keyboard.JustDown(this.keys.arco)) this.player.selectWeapon('arco');
-
-    this.remainingTime = Math.max(0, this.remainingTime - delta);
-    this.timerText.setText('Tiempo: ' + Math.ceil(this.remainingTime / 1000) + ' s');
-    if (this.remainingTime === 0) {
-      const victory = this.player.aura >= REQUIRED_AURA;
-      this.finish(victory, victory ? '¡Has sobrevivido en Troya!' :
-        'No has reunido el aura suficiente (' + REQUIRED_AURA + ')');
+    if (this.isPaused && Phaser.Input.Keyboard.JustDown(this.keys.menu)) {
+      this.physics.world.resume();
+      this.scene.start('menu');
       return;
     }
+    if (this.isPaused || this.isFinished) return;
+    this.player.updateCombat();
 
+    if (this.stage.mode === 'survival') {
+      this.remainingTime = Math.max(0, this.remainingTime - delta);
+      if (this.remainingTime === 0) {
+        const victory = this.player.aura >= this.stage.aura;
+        this.finish(victory, victory ? '¡Has superado el encuentro!' : 'No has reunido suficiente aura');
+        return;
+      }
+    } else if (this.stage.mode === 'boss' && this.bossDefeated && this.enemies.getChildren().length === 0) {
+      this.finish(true, '¡Has derrotado a ' + this.stage.boss + '!');
+      return;
+    } else if (this.stage.mode === 'clear' && this.score === this.stage.total) {
+      this.finish(true, '¡Odiseo ha regresado a Ítaca!');
+      return;
+    }
+    this.updateObjective();
+    if (this.stage.hazard) this.updateHazard(delta);
+
+    this.enemyBullets.getChildren().slice().forEach(bullet => {
+      if (bullet.x < ARENA.left || bullet.x > ARENA.right ||
+          bullet.y < ARENA.top || bullet.y > ARENA.bottom) bullet.destroy();
+    });
     this.arrows.getChildren().slice().forEach(arrow => {
       if (arrow.x < ARENA.left || arrow.x > ARENA.right ||
           arrow.y < ARENA.top || arrow.y > ARENA.bottom) arrow.destroy();

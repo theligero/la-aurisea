@@ -1,41 +1,31 @@
-/**
- * Escena de victoria o derrota. Permite volver a empezar sin recargar la página.
- */
+/** Resultado del encuentro y paso al siguiente nivel. */
 export default class End extends Phaser.Scene {
   constructor() {
     super({ key: 'end' });
   }
 
-  /**
-   * Recupera el resultado de la partida anterior.
-   */
   init(data) {
     this.result = data;
   }
 
-  /**
-   * Muestra el resultado y espera una pulsación para reintentar.
-   */
   create() {
     this.cameras.main.setBackgroundColor('#17140f');
-    const title = this.result.victory ? '¡VICTORIA!' : 'FIN DE LA PARTIDA';
-    this.add.text(500, 210, title, {
-      fontFamily: 'Georgia, serif', fontSize: '44px', color: '#f0c96b'
+    let title = 'FIN DE LA PARTIDA';
+    if (this.result.victory) title = this.result.last ? '¡VICTORIA FINAL!' : '¡ENCUENTRO SUPERADO!';
+    this.add.text(500, 185, title, {
+      fontFamily: 'Georgia', fontSize: '40px', color: '#f0c96b'
     }).setOrigin(0.5);
-    this.add.text(500, 300,
-      this.result.message + '\nBajas: ' + this.result.score +
-      '  ·  Aura final: ' + this.result.aura + '/100', {
-        fontFamily: 'Arial, sans-serif', fontSize: '22px', color: '#f4efe3',
-        align: 'center'
-      }).setOrigin(0.5);
-    this.add.text(500, 420, 'Pulsa cualquier tecla para reintentar', {
-      fontFamily: 'Arial, sans-serif', fontSize: '18px', color: '#b9ae9b'
+    this.add.text(500, 290, this.result.message + '\nBajas: ' + this.result.score + '  ·  Aura: ' + this.result.aura + '/100', {
+      fontSize: '22px', color: '#f4efe3', align: 'center'
     }).setOrigin(0.5);
-
-    // Evitamos reiniciar automáticamente con la tecla que estaba pulsada.
-    this.time.delayedCall(500, () => {
-      this.input.keyboard.once('keydown', () => this.scene.start('level'));
-      this.input.once('pointerdown', () => this.scene.start('level'));
+    const next = this.result.victory && !this.result.last;
+    this.add.text(500, 420, (next ? 'ENTER: siguiente nivel' : this.result.victory ? 'ENTER: volver al menú' : 'ENTER: reintentar') + '\nM: menú principal', {
+      fontSize: '19px', align: 'center', color: '#f0c96b'
+    }).setOrigin(0.5);
+    this.input.keyboard.once('keydown-ENTER', () => {
+      if (this.result.victory && this.result.last) this.scene.start('menu');
+      else this.scene.start('level', { stage: this.result.stage + (next ? 1 : 0) });
     });
+    this.input.keyboard.once('keydown-M', () => this.scene.start('menu'));
   }
 }
